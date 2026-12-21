@@ -194,6 +194,10 @@ Alt+Enter (Option+Enter on macOS) switches between window and fullscreen while y
 
 ## Gameplay extras
 
+- **Swap weapon and skill hotkeys** under **Settings → Gameplay** (off by default, `SWAP_SLOT_KEYS : 1`).
+  Use the keyboard number row to select combat arts with **1–5** and weapons with **6, 7, 8, 9, 0**
+  in slot order. Chat, the console, menus, the numeric keypad and controller bindings stay unchanged.
+
 - **Auto pick-up** (off by default): the hero picks up the loot it walks past, filtered by the game's own pick-up
   setting from the in-game Options.
 - **Kept region kill counters** (off by default): the regions' enemy counters (Tab) are saved with the save game

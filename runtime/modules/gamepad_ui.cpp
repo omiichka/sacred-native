@@ -473,6 +473,30 @@ void GamepadUi::savegame_list(Memory& memory, uint32_t window, UiView& view) {
     view.list.more_below = first < last && first + 3 < listed + (mode == 1 ? 1 : 0);
 }
 
+bool GamepadUi::world_hotkeys(Memory& memory) {
+    const uint32_t ui = peek(memory, ui_manager_cell);
+    if (!ui) {
+        return false;
+    }
+    const uint32_t flags = peek(memory, ui + ui_flags);
+    constexpr uint32_t required = ui_in_game | ui_windows_created;
+    if ((flags & (required | ui_in_menus | ui_cinematic)) != required || visible(memory, peek(memory, ui + ui_dialog))) {
+        return false;
+    }
+
+    // The chat/console line counts as HUD for controller navigation but takes literal digits.
+    constexpr int console = 9;
+    for (int i = 0; i < window_count; ++i) {
+        if ((i == console || !hud_window(i)) && visible(memory, peek(memory, ui + ui_windows + 4 * i))) {
+            return false;
+        }
+    }
+
+    // Distinguish NPC answers from ordinary hover tooltips. Skip the UI traversal without popups.
+    return peek(memory, ui + ui_popups) == peek(memory, ui + ui_popups + 4) ||
+           read(memory, [](uint32_t) { return 0; }).scope == UiView::Scope::none;
+}
+
 UiView GamepadUi::read(Memory& memory, const std::function<int(uint32_t font)>& line_height) {
     UiView view;
     const uint32_t ui = peek(memory, ui_manager_cell);

@@ -4,6 +4,7 @@
 #include "renderer.h"
 #include "virtual_cursor.h"
 #include "wheel_notches.h"
+#include "slot_hotkeys.h"
 #include <atomic>
 #include <bitset>
 #include <condition_variable>
@@ -147,6 +148,7 @@ public:
     void inject_wheel(uint32_t window, int y);
     void inject_text(uint32_t window, const std::string& text);
     HostInputState input_state();
+    void swap_slot_hotkeys(bool active) { swap_slots_.store(active, std::memory_order_relaxed); }
     void set_event_notifier(std::function<void()> notifier);
     // QA: sees every key, mouse-button, wheel and focus-loss event on the SDL thread before the guest does (mouse
     // positions in guest coordinates); returning true keeps a key event from the guest. Called with the host lock held:
@@ -220,6 +222,8 @@ private:
     };
     std::map<uint32_t, LogicalWindow> logical_;
     bool fullscreen_key_held_ = false;
+    std::atomic<bool> swap_slots_{false}; // published by the guest thread once per frame
+    SlotHotkeys slot_keys_;               // held keys belong to the SDL thread
     WheelNotches wheel_notches_;
     void toggle_fullscreen(uint32_t window);
     std::map<uint32_t, std::unique_ptr<Renderer>> renderers_;

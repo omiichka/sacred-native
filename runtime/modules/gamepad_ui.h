@@ -69,6 +69,8 @@ public:
 
     // `line_height`: a UI font's line height (layout pixels), for the portal box's rows; 0 if unknown.
     UiView read(Memory& memory, const std::function<int(uint32_t font)>& line_height);
+    // Also used by the keyboard when no controller is attached.
+    bool world_hotkeys(Memory& memory);
     // Diagnostics (SACRED_GAMEPAD=trace).
     std::function<void(const std::string&)> trace_;
     // The inventory's tab `step` (-1 / 1) places from the open one, false if the inventory is closed or there is none

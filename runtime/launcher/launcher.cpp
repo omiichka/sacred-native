@@ -1367,6 +1367,7 @@ int main(int, char** argv) {
             option_row("PERSIST_REGION_KILLS");
             option_row("SHARED_STASH");
             option_row("FIX_BUGS");
+            option_row("SWAP_SLOT_KEYS");
             option_row("GAMEPAD");
             content_height = y + scroll - list.y;
             SDL_RenderSetClipRect(renderer, nullptr);

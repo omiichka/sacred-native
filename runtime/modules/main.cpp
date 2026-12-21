@@ -8,6 +8,7 @@
 #include "region_kills.h"
 #include "shared_stash.h"
 #include "gamepad_play.h"
+#include "../ole/movie_playback.h"
 #include <cstdlib>
 #include <cstring>
 #include <chrono>
@@ -609,6 +610,12 @@ int run_guest(int argc, char** argv, sacred::WindowHost* host) {
             }
         }
 
+        const bool swap_slots = host && !stop && sacred::read_setting(profile + "/Settings.cfg", "SWAP_SLOT_KEYS") == "1";
+        sacred::GamepadUi slot_ui;
+        if (swap_slots) {
+            event("SWAP_SLOT_KEYS on");
+        }
+
         // GAMEPAD : 1 in Settings.cfg (or SACRED_GAMEPAD=1, which wins): play with a game controller (gamepad_play.h).
         std::unique_ptr<sacred::GamepadPlay> gamepad;
         if (host) {
@@ -853,6 +860,10 @@ int run_guest(int argc, char** argv, sacred::WindowHost* host) {
 
             if (auto_pickup) {
                 auto_pickup->present(sacred::active_control());
+            }
+
+            if (swap_slots) {
+                host->swap_slot_hotkeys(!sacred::movie_playing() && slot_ui.world_hotkeys(memory));
             }
 
             if (gamepad) {

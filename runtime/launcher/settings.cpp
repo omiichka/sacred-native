@@ -317,6 +317,14 @@ const std::vector<Option>& options() {
          {{"", "Off"}, {"1", "On"}},
          {"0"},
          ""},
+        {"SWAP_SLOT_KEYS",
+         Section::gameplay,
+         "Swap weapon and skill hotkeys",
+         "Use 1 through 5 for combat arts and 6 through 0 for weapons during play. Chat, menus and controller "
+         "buttons keep their usual controls.",
+         {{"", "Off"}, {"1", "On"}},
+         {"0"},
+         ""},
         {"GAMEPAD",
          Section::gameplay,
          "Controller",
@@ -533,6 +541,10 @@ std::string summary(const SettingsFile& settings, const ScreenSize& size, bool f
 
     if (choice("FIX_BUGS") == 1) {
         text += ", original bugs fixed";
+    }
+
+    if (choice("SWAP_SLOT_KEYS") == 1) {
+        text += ", swapped hotkeys";
     }
 
     if (choice("GAMEPAD") == 1) {

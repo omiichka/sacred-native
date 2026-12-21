@@ -740,6 +740,7 @@ void WindowHost::pump(const SDL_Event* initial) {
                 event.kind = HostEventKind::FocusGained;
                 break;
             case SDL_WINDOWEVENT_FOCUS_LOST:
+                slot_keys_.reset();
                 event.kind = HostEventKind::FocusLost;
                 break;
             case SDL_WINDOWEVENT_CLOSE:
@@ -977,6 +978,8 @@ void WindowHost::pump(const SDL_Event* initial) {
                 }
             }
 
+            event.value = slot_keys_.key(event.value, input.type == SDL_KEYDOWN,
+                                         swap_slots_.load(std::memory_order_relaxed));
             event.x = input.key.keysym.scancode;
             event.y = input.key.repeat;
             break;
@@ -985,6 +988,7 @@ void WindowHost::pump(const SDL_Event* initial) {
             event.kind = HostEventKind::Text;
             event.window = input.text.windowID;
             event.text = input.text.text;
+            slot_keys_.text(event.text, swap_slots_.load(std::memory_order_relaxed));
             break;
         case SDL_QUIT:
             for (const auto& window : windows_) {

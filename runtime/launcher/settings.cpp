@@ -235,6 +235,13 @@ const std::vector<Option>& options() {
          {{"", "Original"}, {"2", "2x upscale"}, {"3", "3x upscale"}, {"4", "4x upscale"}},
          {"0", "1"},
          "2"},
+        {"MULTI_DRAW",
+         Section::graphics,
+         "Draw batching",
+         "Group compatible OpenGL draws into fewer calls. Turn off to compare performance or check visual glitches.",
+         {{"", "Off"}, {"1", "On"}},
+         {"0"},
+         ""},
         {"AUTO_PICKUP",
          Section::gameplay,
          "Auto pick-up",
@@ -474,6 +481,10 @@ std::string summary(const SettingsFile& settings, const ScreenSize& size, bool f
 
     if (choice("TEXTURE_UPSCALE") != 0) {
         text += ", HD textures " + settings.get("TEXTURE_UPSCALE") + "x";
+    }
+
+    if (choice("MULTI_DRAW") == 1) {
+        text += ", draw batching";
     }
 
     if (!settings.get("TEXTURE_PACK").empty()) {

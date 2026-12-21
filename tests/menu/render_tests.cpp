@@ -617,12 +617,61 @@ static void qualify_ground_light(Renderer& renderer) {
     renderer.destroy_surface(60);
 }
 
+// Compare the same primitives submitted individually and as a batch. Nonzero
+// offsets, overlapping quads and alpha blending make changed order visible.
+static void qualify_multi_draw(Renderer& renderer) {
+    for (unsigned scale : {1u, 2u}) {
+        renderer.create_surface(71, 64, 64, RenderFormat::Rgba8, scale);
+        auto draw = state();
+        draw.transformed = draw.diffuse = true;
+        draw.render[27] = 1;
+        draw.render[19] = 5;
+        draw.render[20] = 6;
+        DrawBatch batch;
+        batch.states.push_back(draw);
+        renderer.clear(71, 1, 0xff000000, 1);
+        for (int i = 0; i < 8; ++i) {
+            const float x = 3.5f + i * 5, y = 4.5f + i * 4;
+            std::vector<RenderVertex> quad = {
+                vertex(x, y, 0, 1, 0, 0), vertex(x + 20, y, 0, 1, 1, 0),
+                vertex(x + 20, y + 20, 0, 1, 1, 1), vertex(x, y + 20, 0, 1, 0, 1)};
+            for (auto& v : quad) {
+                v.diffuse[i % 3] = 0;
+                v.diffuse[3] = 0.6f;
+            }
+            std::vector<uint16_t> indices;
+            if (i >= 4) {
+                indices = {0, 1, 2, 0, 2, 3};
+            }
+            DrawItem item;
+            item.target = 71;
+            item.primitive = indices.empty() ? 6 : 4;
+            item.transformed = item.diffuse = true;
+            item.first_vertex = uint32_t(batch.vertices.size());
+            item.first_index = uint32_t(batch.indices.size());
+            item.vertex_count = 4;
+            item.index_count = uint32_t(indices.size());
+            batch.items.push_back(item);
+            batch.vertices.insert(batch.vertices.end(), quad.begin(), quad.end());
+            batch.indices.insert(batch.indices.end(), indices.begin(), indices.end());
+            renderer.draw(71, draw, item.primitive, quad, indices);
+        }
+        const auto expected = renderer.read(71);
+        renderer.clear(71, 1, 0xff000000, 1);
+        require(expected != renderer.read(71), "empty multi-draw reference");
+        renderer.draw(batch);
+        require(expected == renderer.read(71), "multi-draw changed pixels");
+        renderer.destroy_surface(71);
+    }
+}
+
 int main() {
     WindowHost host;
     std::exception_ptr failure;
     std::thread worker([&] {
         try {
             auto window = host.create_window("Sacred renderer qualification", 0, 0, 64, 64, true, {}, 0, 0);
+            host.render(window, qualify_multi_draw);
             host.render(window, qualify);
             host.render(window, qualify_scale);
             host.render(window, qualify_inset);

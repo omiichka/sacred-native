@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "draw_run.h"
 #include "shaders.h"
 #include "letterbox.h"
 #include "../runtime/process/memory.h"
@@ -1529,6 +1530,28 @@ public:
         meshes_.erase(found);
     }
 
+    static void validate_geometry(const DrawBatch& batch, const DrawItem& item) {
+        if (item.state >= batch.states.size() ||
+            (!item.skin_mesh && uint64_t(item.first_vertex) + item.vertex_count > batch.vertices.size()) ||
+            uint64_t(item.first_index) + item.index_count > batch.indices.size()) {
+            throw GuestFault("invalid D3D draw batch");
+        }
+
+        for (uint32_t i = 0; i < item.index_count; ++i) {
+            if (batch.indices[item.first_index + i] >= item.vertex_count) {
+                throw GuestFault("D3D index exceeds vertex buffer");
+            }
+        }
+    }
+
+#ifndef SACRED_GLES
+    const bool multi_draw_ = [] {
+        const char* flag = std::getenv("SACRED_MULTI_DRAW");
+        return flag && std::strcmp(flag, "1") == 0;
+    }();
+    uint64_t perf_items_ = 0, perf_submits_ = 0, perf_groups_ = 0;
+#endif
+
     void draw(const DrawBatch& batch) override {
         if (batch.items.empty()) {
             return;
@@ -1560,7 +1583,14 @@ public:
         }
 
         try {
-            for (const auto& item : batch.items) {
+            for (size_t pos = 0; pos < batch.items.size(); ++pos) {
+                const auto& item = batch.items[pos];
+#ifndef SACRED_GLES
+                if (perf_log_ == 1) {
+                    ++perf_submits_;
+                    ++perf_items_;
+                }
+#endif
                 if (item.mesh) {
                     // The ranges to draw: the item's own, or its list in the batch.
                     multi_counts_.clear();
@@ -1717,17 +1747,7 @@ public:
                     throw GuestFault("invalid D3D primitive type");
                 }
 
-                if (item.state >= batch.states.size() ||
-                    (!item.skin_mesh && uint64_t(item.first_vertex) + item.vertex_count > batch.vertices.size()) ||
-                    uint64_t(item.first_index) + item.index_count > batch.indices.size()) {
-                    throw GuestFault("invalid D3D draw batch");
-                }
-
-                for (uint32_t i = 0; i < item.index_count; ++i) {
-                    if (batch.indices[item.first_index + i] >= item.vertex_count) {
-                        throw GuestFault("D3D index exceeds vertex buffer");
-                    }
-                }
+                validate_geometry(batch, item);
 
                 Surface& target = surface(item.target);
                 ItemFit fitted;
@@ -1748,6 +1768,44 @@ public:
                 }
 
                 previous = &item;
+#ifndef SACRED_GLES
+                if (multi_draw_ && applied_.valid && applied_.textures_valid) {
+                    const size_t count = draw_run(batch, pos, [&](const DrawItem& next) {
+                        validate_geometry(batch, next);
+                        return !(fit(batch, next, batch.states[next.state], target) != fitted);
+                    });
+                    if (count > 1) {
+                        multi_counts_.resize(count);
+                        multi_bases_.resize(count);
+                        if (item.index_count) {
+                            multi_offsets_.resize(count);
+                        }
+                        for (size_t i = 0; i < count; ++i) {
+                            const auto& part = batch.items[pos + i];
+                            multi_bases_[i] = GLint(part.first_vertex);
+                            multi_counts_[i] = GLsizei(item.index_count ? part.index_count : part.vertex_count);
+                            if (item.index_count) {
+                                multi_offsets_[i] = reinterpret_cast<const void*>(uintptr_t(part.first_index) *
+                                                                                 sizeof(uint16_t));
+                            }
+                        }
+                        const GLenum mode = modes[item.primitive - 1];
+                        if (item.index_count) {
+                            glMultiDrawElementsBaseVertex(mode, multi_counts_.data(), GL_UNSIGNED_SHORT,
+                                                          multi_offsets_.data(), GLsizei(count), multi_bases_.data());
+                        } else {
+                            glMultiDrawArrays(mode, multi_bases_.data(), multi_counts_.data(), GLsizei(count));
+                        }
+                        if (perf_log_ == 1) {
+                            perf_items_ += count - 1;
+                            ++perf_groups_;
+                        }
+                        pos += count - 1;
+                        previous = &batch.items[pos];
+                        continue;
+                    }
+                }
+#endif
                 if (!item.index_count) {
 #ifdef SACRED_GLES
                     if (!draw_elements_base_vertex) {
@@ -2106,6 +2164,9 @@ private:
         const uint64_t cpu = uint64_t(t.tv_sec) * 1000000000ull + uint64_t(t.tv_nsec);
         const auto now = std::chrono::steady_clock::now();
         if (!perf_frames_++) {
+#ifndef SACRED_GLES
+            perf_items_ = perf_submits_ = perf_groups_ = 0;
+#endif
             perf_start_ = now;
             perf_cpu_ns_ = cpu;
             perf_swap_ = {};
@@ -2122,6 +2183,12 @@ private:
         std::fprintf(stderr, "PERF_GL gl_cpu_ms=%.2f gl_busy=%.0f%% swap_ms=%.2f\n",
                      double(cpu - perf_cpu_ns_) / 1e6 / frames, double(cpu - perf_cpu_ns_) / 1e7 / seconds,
                      std::chrono::duration<double, std::milli>(perf_swap_).count() / frames);
+#ifndef SACRED_GLES
+        std::fprintf(stderr, "PERF_BATCH enabled=%d items=%.1f submits=%.1f groups=%.1f saved=%.1f%%\n",
+                     int(multi_draw_), perf_items_ / frames, perf_submits_ / frames, perf_groups_ / frames,
+                     perf_items_ ? 100.0 * (perf_items_ - perf_submits_) / perf_items_ : 0.0);
+        perf_items_ = perf_submits_ = perf_groups_ = 0;
+#endif
         perf_frames_ = 1;
         perf_start_ = now;
         perf_cpu_ns_ = cpu;

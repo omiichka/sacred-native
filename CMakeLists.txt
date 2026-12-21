@@ -413,6 +413,14 @@ add_executable(render_tests tests/menu/render_tests.cpp)
 target_link_libraries(render_tests PRIVATE sacred_window)
 target_compile_options(render_tests PRIVATE -Wall -Wextra -Werror -O1 -g1)
 add_test(NAME menu_render_backend COMMAND render_tests)
+add_executable(draw_run_tests tests/menu/draw_run_tests.cpp)
+target_include_directories(draw_run_tests PRIVATE "${PROJECT_SOURCE_DIR}")
+add_test(NAME draw_run_boundaries COMMAND draw_run_tests)
+if(NOT SACRED_GLES)
+    add_test(NAME menu_render_multi COMMAND render_tests)
+    set_tests_properties(menu_render_multi PROPERTIES TIMEOUT 60 WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        ENVIRONMENT "${SACRED_GL_TEST_ENV};SACRED_MULTI_DRAW=1")
+endif()
 set_tests_properties(menu_render_backend PROPERTIES TIMEOUT 30
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     ENVIRONMENT "${SACRED_GL_TEST_ENV}")

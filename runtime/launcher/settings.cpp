@@ -235,6 +235,13 @@ const std::vector<Option>& options() {
          {{"", "Original"}, {"2", "2x upscale"}, {"3", "3x upscale"}, {"4", "4x upscale"}},
          {"0", "1"},
          "2"},
+        {"TEXTURE_CACHE_MB",
+         Section::graphics,
+         "Texture cache in memory",
+         "Keep more HD textures in RAM to avoid processing them again when you revisit an area.",
+         {{"", "128 MiB"}, {"512", "512 MiB"}, {"1024", "1024 MiB"}},
+         {"128"},
+         ""},
         {"MULTI_DRAW",
          Section::graphics,
          "Draw batching",
@@ -483,6 +490,9 @@ std::string summary(const SettingsFile& settings, const ScreenSize& size, bool f
         text += ", HD textures " + settings.get("TEXTURE_UPSCALE") + "x";
     }
 
+    if (choice("TEXTURE_CACHE_MB") == 1 || choice("TEXTURE_CACHE_MB") == 2) {
+        text += ", " + settings.get("TEXTURE_CACHE_MB") + " MiB cache";
+    }
     if (choice("MULTI_DRAW") == 1) {
         text += ", draw batching";
     }

@@ -1354,6 +1354,7 @@ int main(int, char** argv) {
                                     scale_option.index_of(choices.values["RENDER_SCALE"]) == 0;
                 option_row("TEXTURE_UPSCALE", hidden ? "Set the render scale to 2x or more to see them." : "");
             }
+            option_row("TEXTURE_CACHE_MB");
             option_row("MULTI_DRAW");
             heading(Section::gameplay);
             option_row("AUTO_PICKUP");
@@ -1470,6 +1471,8 @@ int main(int, char** argv) {
     if (!languages.voice.empty()) {
         setenv("SACRED_VOICE_ARCHIVE", languages.voice.c_str(), 1);
     }
+    const auto& ram = choices.values["TEXTURE_CACHE_MB"];
+    setenv("SACRED_TEXTURE_CACHE_MB", ram == "1024" || ram == "512" ? ram.c_str() : "128", 1);
     setenv("SACRED_MULTI_DRAW", choices.values["MULTI_DRAW"] == "1" ? "1" : "0", 1);
     const std::string game = config.game, mode = config.fullscreen ? "--fullscreen" : "--windowed";
     const std::string profile_text = profile.string(), script_text = script.string();

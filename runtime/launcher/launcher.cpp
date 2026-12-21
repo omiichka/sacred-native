@@ -1355,6 +1355,10 @@ int main(int, char** argv) {
                 option_row("TEXTURE_UPSCALE", hidden ? "Set the render scale to 2x or more to see them." : "");
             }
             option_row("TEXTURE_CACHE_MB");
+            const bool original_textures = find_option("TEXTURE_UPSCALE")->index_of(choices.values["TEXTURE_UPSCALE"]) == 0;
+            option_row("TEXTURE_DISK_CACHE", original_textures && choices.values["TEXTURE_DISK_CACHE"] == "1"
+                                                 ? "Choose an HD texture scale to use the disk cache."
+                                                 : "");
             option_row("MULTI_DRAW");
             heading(Section::gameplay);
             option_row("AUTO_PICKUP");
@@ -1474,6 +1478,11 @@ int main(int, char** argv) {
     const auto& ram = choices.values["TEXTURE_CACHE_MB"];
     setenv("SACRED_TEXTURE_CACHE_MB", ram == "1024" || ram == "512" ? ram.c_str() : "128", 1);
     setenv("SACRED_MULTI_DRAW", choices.values["MULTI_DRAW"] == "1" ? "1" : "0", 1);
+    if (choices.values["TEXTURE_DISK_CACHE"] == "1") {
+        setenv("SACRED_UPSCALE_CACHE_DIR", (profile / "texture-cache").c_str(), 1);
+    } else {
+        unsetenv("SACRED_UPSCALE_CACHE_DIR");
+    }
     const std::string game = config.game, mode = config.fullscreen ? "--fullscreen" : "--windowed";
     const std::string profile_text = profile.string(), script_text = script.string();
     std::vector<const char*> args = {script_text.c_str(), "--profile",         profile_text.c_str(),

@@ -579,6 +579,12 @@ void DirectDraw::hd_present() {
                      pack.decoded ? double(pack.decode_us) / double(pack.decoded) / 1000 : 0.0,
                      double(pack.max_decode_us) / 1000, static_cast<unsigned long long>(pack.evicted),
                      static_cast<unsigned long long>(pack.failed));
+        if (pack.disk_hits || pack.disk_writes || pack.disk_errors) {
+            std::fprintf(stderr, "SACRED_DISK_CACHE hits=%llu writes=%llu errors=%llu read_avg_ms=%.3f\n",
+                         static_cast<unsigned long long>(pack.disk_hits), static_cast<unsigned long long>(pack.disk_writes),
+                         static_cast<unsigned long long>(pack.disk_errors),
+                         pack.disk_hits ? double(pack.disk_read_us) / pack.disk_hits / 1000 : 0.0);
+        }
         if (pack.upscaled) {
             std::fprintf(stderr, "SACRED_TEXTURE_UPSCALE upscaled=%llu avg_ms=%.2f max_ms=%.2f\n",
                          static_cast<unsigned long long>(pack.upscaled),

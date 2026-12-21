@@ -242,6 +242,13 @@ const std::vector<Option>& options() {
          {{"", "128 MiB"}, {"512", "512 MiB"}, {"1024", "1024 MiB"}},
          {"128"},
          ""},
+        {"TEXTURE_DISK_CACHE",
+         Section::graphics,
+         "HD texture disk cache",
+         "Reuse upscaled textures between sessions. Uses up to 2 GiB per profile. Turning it off keeps existing files.",
+         {{"", "Off"}, {"1", "On"}},
+         {"0"},
+         ""},
         {"MULTI_DRAW",
          Section::graphics,
          "Draw batching",
@@ -492,6 +499,9 @@ std::string summary(const SettingsFile& settings, const ScreenSize& size, bool f
 
     if (choice("TEXTURE_CACHE_MB") == 1 || choice("TEXTURE_CACHE_MB") == 2) {
         text += ", " + settings.get("TEXTURE_CACHE_MB") + " MiB cache";
+    }
+    if (choice("TEXTURE_DISK_CACHE") == 1) {
+        text += ", disk cache";
     }
     if (choice("MULTI_DRAW") == 1) {
         text += ", draw batching";

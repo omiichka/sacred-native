@@ -61,7 +61,8 @@ public:
     // index_cache: a file that keeps the paks' content list between runs (reading the paks takes seconds; the list
     // is reused while every pak has the same size and modification time).
     explicit TexturePack(const std::string& directory, bool background = true, size_t cache_bytes = 512u << 20,
-                         unsigned upscale = 0, std::vector<std::string> paks = {}, std::string index_cache = {});
+                         unsigned upscale = 0, std::vector<std::string> paks = {}, std::string index_cache = {},
+                         std::string disk_cache = {});
     ~TexturePack();
     TexturePack(const TexturePack&) = delete;
     TexturePack& operator=(const TexturePack&) = delete;
@@ -79,6 +80,7 @@ public:
     bool upscale_ready() const { return indexed_.load(std::memory_order_acquire); }
     struct Stats {
         uint64_t decoded = 0, decode_us = 0, max_decode_us = 0, evicted = 0, failed = 0;
+        uint64_t disk_hits = 0, disk_writes = 0, disk_errors = 0, disk_read_us = 0;
         uint64_t upscaled = 0, upscale_us = 0, max_upscale_us = 0;
     };
     Stats stats();
@@ -119,6 +121,7 @@ private:
     const bool background_;
     const size_t cache_bytes_;
     const unsigned upscale_;
+    std::unique_ptr<class UpscaleDiskCache> disk_;
     std::set<uint64_t> allowed_; // pak contents; fixed once indexed_ is set
     std::atomic<bool> indexed_{false};
     std::mutex mutex_;

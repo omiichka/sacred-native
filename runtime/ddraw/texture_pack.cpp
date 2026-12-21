@@ -1,4 +1,5 @@
 #include "texture_pack.h"
+#include "upscale_disk_cache.h"
 #include "texture_pak.h"
 #include "texture_upscale.h"
 #include <algorithm>
@@ -264,7 +265,7 @@ void write_index(const std::string& path, const std::string& signature, const st
 }
 
 TexturePack::TexturePack(const std::string& directory, bool background, size_t cache_bytes, unsigned upscale,
-                         std::vector<std::string> paks, std::string index_cache)
+                         std::vector<std::string> paks, std::string index_cache, std::string disk_cache)
     : background_(background), cache_bytes_(cache_bytes), upscale_(upscale >= 2 && upscale <= 4 ? upscale : 0) {
     std::error_code error;
     size_t ignored = 0;
@@ -296,7 +297,15 @@ TexturePack::TexturePack(const std::string& directory, bool background, size_t c
     std::fprintf(stderr, "SACRED_TEXTURE_PACK dir=%s textures=%zu ignored=%zu cache_mb=%zu upscale=%u\n",
                  directory.empty() ? "-" : directory.c_str(), paths_.size(), ignored, cache_bytes_ >> 20, upscale_);
     if (upscale_) {
-        auto index = [this, paks, index_cache] {
+        auto index = [this, paks, index_cache, disk_cache] {
+            if (!disk_cache.empty()) {
+                try {
+                    disk_ = std::make_unique<UpscaleDiskCache>(disk_cache);
+                    std::fprintf(stderr, "SACRED_DISK_CACHE enabled=1 limit_mb=2048\n");
+                } catch (const std::exception& e) {
+                    std::fprintf(stderr, "SACRED_DISK_CACHE disabled: %s\n", e.what());
+                }
+            }
             const auto start = std::chrono::steady_clock::now();
             std::set<uint64_t> allowed;
             const std::string signature = pak_signature(paks);
@@ -389,13 +398,7 @@ std::shared_ptr<const TextureReplacement> TexturePack::decode(const Job& job) {
     auto path = paths_.find(job.hash);
     const bool from_file = path != paths_.end();
     std::shared_ptr<std::vector<uint8_t>> rgba = job.rgba;
-    if (!from_file && !rgba && job.guest) {
-        rgba = source_of(job.guest.get());
-    }
-
-    if (!from_file && !rgba) {
-        return nullptr;
-    }
+    bool hit = false, written = false;
 
     const auto start = std::chrono::steady_clock::now();
     auto image = std::make_shared<TextureReplacement>();
@@ -406,7 +409,17 @@ std::shared_ptr<const TextureReplacement> TexturePack::decode(const Job& job) {
         } else {
             image->width = job.width * upscale_;
             image->height = job.height * upscale_;
-            image->rgba = texture_upscale(*rgba, job.width, job.height, upscale_);
+            std::filesystem::path file;
+            if (disk_) {
+                file = disk_->path(job.hash, job.width, job.height, upscale_);
+                hit = disk_->load(file, size_t(image->width) * image->height * 4, image->rgba);
+            }
+            if (!hit) {
+                if (!rgba && job.guest) rgba = source_of(job.guest.get());
+                if (!rgba) return nullptr;
+                image->rgba = texture_upscale(*rgba, job.width, job.height, upscale_);
+                if (disk_) written = disk_->save(file, image->rgba);
+            }
             valid = true;
         }
     } catch (const std::exception&) {
@@ -430,7 +443,14 @@ std::shared_ptr<const TextureReplacement> TexturePack::decode(const Job& job) {
         ++stats_.decoded;
         stats_.decode_us += us;
         stats_.max_decode_us = std::max(stats_.max_decode_us, us);
+    } else if (hit) {
+        ++stats_.disk_hits;
+        stats_.disk_read_us += us;
     } else {
+        if (disk_) {
+            if (written) ++stats_.disk_writes;
+            else ++stats_.disk_errors;
+        }
         ++stats_.upscaled;
         stats_.upscale_us += us;
         stats_.max_upscale_us = std::max(stats_.max_upscale_us, us);

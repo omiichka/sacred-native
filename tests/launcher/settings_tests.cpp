@@ -83,6 +83,26 @@ int main() {
         check(!file.has("TEXT_LANGUAGE") && !file.has("VOICE_LANGUAGE"), "reset languages");
     }
 
+    { // Graphics switches survive separate settings edits and can be turned off independently.
+        SettingsFile file;
+        for (const char* key : {"TEXTURE_DISK_CACHE", "MULTI_DRAW"}) {
+            const auto* option = find_option(key);
+            check(option && option->index_of("0") == 0 && option->index_of("1") == 1, "graphics switch");
+            file.set(key, "1");
+        }
+        const auto* cache = find_option("TEXTURE_CACHE_MB");
+        check(cache && cache->index_of("128") == 0 && cache->index_of("512") == 1 &&
+                  cache->index_of("1024") == 2, "RAM cache options");
+        file.set("TEXTURE_CACHE_MB", "1024");
+        SettingsFile loaded;
+        loaded.parse(file.text());
+        check(summary(loaded, {}, false).find("1024 MiB cache, disk cache, draw batching") != std::string::npos,
+              "graphics summary");
+        loaded.set("TEXTURE_DISK_CACHE", "");
+        check(loaded.get("MULTI_DRAW") == "1" && loaded.get("TEXTURE_CACHE_MB") == "1024" &&
+                  summary(loaded, {}, false).find("disk cache") == std::string::npos, "disk cache off");
+    }
+
     { // screen size
         SettingsFile file;
         check(read_screen_size(file, false) == ScreenSize{0, 0, false}, "no keys: original");

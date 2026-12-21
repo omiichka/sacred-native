@@ -5,6 +5,7 @@
 #include "runtime/ddraw/texture_pack.h"
 #include "runtime/ddraw/texture_upscale.h"
 #include "runtime/ddraw/texture_pak.h"
+#include "runtime/ddraw/upscale_disk_cache.h"
 #include <cstring>
 #include <unistd.h>
 #include <algorithm>
@@ -187,11 +188,34 @@ int paks(const std::filesystem::path& game) {
         },
         stats, nullptr);
     require(sample_hash != 0, "a GUI texture in texture.pak");
-    for (int run = 0; run < 2; ++run) {
-        TexturePack pack("", false, 64u << 20, 2, files, cache.string());
+    const auto disk = cache.string() + "-disk";
+    require(std::filesystem::create_directory(disk), "new test directory");
+    for (int run = 0; run < 4; ++run) {
+        if (run == 2) {
+            UpscaleDiskCache store(disk);
+            std::ofstream corrupt(store.path(sample_hash, sample.width, sample.height, 2), std::ios::binary);
+            corrupt << "short";
+        }
+        TexturePack pack("", run == 3, 64u << 20, 2, files, cache.string(), disk);
+        for (int i = 0; !pack.upscale_ready() && i < 500; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
         require(pack.upscale_ready() && pack.contains(sample_hash), "pak texture listed");
         require(!pack.contains(0x0123456789abcdefull), "other content not listed");
-        auto image = pack.find(sample_hash, &sample);
+        std::shared_ptr<const TextureReplacement> image;
+        if (run == 3) {
+            pack.request(sample_hash, &sample);
+            for (int i = 0; !image && i < 500; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                image = pack.ready(sample_hash);
+            }
+        } else {
+            image = pack.find(sample_hash, &sample);
+        }
+        const auto report = pack.stats();
+        require(report.disk_errors == 0, "no disk errors");
+        require(run % 2 ? report.disk_hits == 1 && report.upscaled == 0
+                        : report.disk_writes == 1 && report.upscaled == 1, "cold, warm and repair");
         require(image && image->width == sample.width * 2, "upscaled replacement");
         require(image->rgba == texture_upscale(unpack(sample), sample.width, sample.height, 2),
                 "same as texture_upscale");
@@ -199,6 +223,17 @@ int paks(const std::filesystem::path& game) {
 
     require(std::filesystem::file_size(cache) > 23000 * 8, "index cache written");
     std::filesystem::remove(cache);
+    UpscaleDiskCache tiny(disk, 12);
+    const auto a = tiny.path(1, 1, 1, 2), b = tiny.path(1, 1, 1, 3);
+    std::vector<uint8_t> pixels;
+    require(tiny.save(a, {1, 2, 3, 4}) && tiny.save(b, {5, 6, 7, 8}), "bounded writes");
+    require(!tiny.load(a, 4, pixels) && tiny.load(b, 4, pixels), "eviction, separate scales");
+    std::fstream change(b, std::ios::in | std::ios::out | std::ios::binary);
+    change.seekp(-1, std::ios::end);
+    change.put(0);
+    change.close();
+    require(!tiny.load(b, 4, pixels), "reject damaged content");
+    std::filesystem::remove_all(disk);
     std::printf("TEXTURE_UPSCALE_PAKS_PASS checks=%u\n", checks);
     return 0;
 }

@@ -760,7 +760,8 @@ int run_guest(int argc, char** argv, sacred::WindowHost* host) {
             }
 
             draw.texture_pack(std::make_shared<sacred::TexturePack>(
-                hd.texture_pack, true, megabytes << 20, hd.texture_upscale, paks, profile + "/texture-upscale.index"));
+                hd.texture_pack, true, megabytes << 20, hd.texture_upscale, paks, profile + "/texture-upscale.index",
+                std::getenv("SACRED_UPSCALE_CACHE_DIR") ? std::getenv("SACRED_UPSCALE_CACHE_DIR") : ""));
         }
 
         draw.texture_dump(hd.texture_dump);

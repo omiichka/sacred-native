@@ -468,6 +468,15 @@ int run_guest(int argc, char** argv, sacred::WindowHost* host) {
 
         sacred::Startup startup(control, loader, environment);
         startup.bind();
+        if (const char* text = std::getenv("SACRED_TEXT_RESOURCE"); text && *text) {
+            startup.replace_file("scripts/us/global.res", text);
+            startup.replace_file("scripts/ru/global.res", text);
+            event("LANGUAGE text=" + std::string(text));
+        }
+        if (const char* voice = std::getenv("SACRED_VOICE_ARCHIVE"); voice && *voice) {
+            startup.replace_file("PAK/sound.pak", voice);
+            event("LANGUAGE voice=" + std::string(voice));
+        }
         if (shared_stash) {
             // The button's picture: one more texture in a copy of PAK/texture03.pak the game then reads.
             const std::string pak = profile + "/shared-stash-texture03.pak";

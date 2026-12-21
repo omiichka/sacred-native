@@ -193,6 +193,20 @@ const std::vector<Option>& options() {
          {{"", "Off"}, {"1", "On"}},
          {"0"},
          ""},
+        {"TEXT_LANGUAGE",
+         Section::language,
+         "Text language",
+         "Menus, dialogue and quests. The first launch builds a separate module for the selected language.",
+         {{"", "As installed"}, {"EN", "English"}, {"RU", "Russian"}},
+         {},
+         ""},
+        {"VOICE_LANGUAGE",
+         Section::language,
+         "Voice language",
+         "Spoken dialogue and other sounds from sound.pak. This does not change the text.",
+         {{"", "As installed"}, {"EN", "English"}, {"RU", "Russian"}},
+         {},
+         ""},
         {"LEGACY_UI",
          Section::look,
          "Interface",
@@ -308,6 +322,8 @@ const Option* find_option(const std::string& key) {
 
 const char* section_title(Section section) {
     switch (section) {
+    case Section::language:
+        return "Language";
     case Section::display:
         return "Display";
     case Section::look:
@@ -374,6 +390,42 @@ void write_screen_size(SettingsFile& settings, const ScreenSize& size) {
     settings.set("HD_HEIGHT", size.width ? std::to_string(size.height) : "");
 }
 
+LanguageFiles resolve_languages(const std::filesystem::path& game, const std::filesystem::path& packs,
+                                const std::string& text, const std::string& voice) {
+    namespace fs = std::filesystem;
+    LanguageFiles files;
+    for (bool spoken : {false, true}) {
+        const auto& option = *find_option(spoken ? "VOICE_LANGUAGE" : "TEXT_LANGUAGE");
+        const auto index = option.index_of(spoken ? voice : text);
+        if (index == 0) continue;
+        if (index >= option.choices.size()) {
+            files.error = "Unknown language. Select a language in Settings.";
+            break;
+        }
+        const bool ru = option.choices[index].value == "RU";
+        if (!spoken) files.russian = ru;
+        const fs::path name = spoken ? "sound.pak" : "global.res";
+        const fs::path local = (ru ? "ru" : "en") / name;
+        const auto original = spoken ? game / "PAK" / name : game / "scripts" / (ru ? "ru" : "us") / name;
+        auto& selected = spoken ? files.voice : files.text;
+        // The supported GOG archives have different sizes. Never silently use the other language.
+        const uintmax_t bytes = spoken ? (ru ? 429918165 : 392442091) : (ru ? 2592750 : 2760574);
+        for (const auto& file : {packs / local, original}) {
+            std::error_code ec;
+            if (fs::is_regular_file(file, ec) && fs::file_size(file, ec) == bytes && !ec) {
+                selected = fs::absolute(file);
+                break;
+            }
+        }
+        if (selected.empty()) {
+            files.error = "Missing or incompatible " + local.generic_string() +
+                          ". Choose your language folder in Settings.";
+            break;
+        }
+    }
+    return files;
+}
+
 void reset_to_defaults(SettingsFile& settings) {
     for (const auto& option : options()) {
         settings.set(option.key, option.recommended);
@@ -403,6 +455,13 @@ std::string summary(const SettingsFile& settings, const ScreenSize& size, bool f
 
     if (choice("SHOW_FPS") == 1) {
         text += ", FPS counter";
+    }
+
+    for (const char* key : {"TEXT_LANGUAGE", "VOICE_LANGUAGE"}) {
+        const size_t selected = choice(key);
+        if (selected == 1 || selected == 2) {
+            text += ", " + find_option(key)->choices[selected].label + (key[0] == 'T' ? " text" : " audio");
+        }
     }
 
     if (choice("LEGACY_UI") == 1) {

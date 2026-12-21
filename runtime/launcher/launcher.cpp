@@ -101,7 +101,7 @@ std::string trim(std::string text) {
 // What only the launcher keeps (launcher.cfg): the display mode, which the sacred-gold script passes on as
 // --fullscreen / --windowed, and whether "no screen size" means the display's size or the original one.
 struct Config {
-    std::string game;
+    std::string game, languages;
     bool fullscreen = default_fullscreen;
     bool fit = default_fit;
 };
@@ -132,7 +132,9 @@ Config load_config(const fs::path& profile) {
         }
 
         const std::string key = line.substr(0, equals), value = trim(line.substr(equals + 1));
-        if (key == "fullscreen") {
+        if (key == "languages") {
+            config.languages = value;
+        } else if (key == "fullscreen") {
             config.fullscreen = value == "1";
         } else if (key == "fit") {
             config.fit = value == "1";
@@ -151,6 +153,9 @@ void save_config(const fs::path& profile, const Config& config) {
     std::error_code status;
     fs::create_directories(profile, status);
     std::ofstream(profile / "launcher.cfg") << "fullscreen=" << config.fullscreen << "\nfit=" << config.fit << "\n";
+    if (!config.languages.empty()) {
+        std::ofstream(profile / "launcher.cfg", std::ios::app) << "languages=" << config.languages << "\n";
+    }
     if (!config.game.empty()) {
         std::ofstream(profile / "game-path") << config.game << "\n";
     }
@@ -281,6 +286,10 @@ bool write_choices(const fs::path& settings, const Choices& choices, const fs::p
     file.load(settings);
     for (const auto& entry : choices.values) {
         file.set(entry.first, entry.second);
+    }
+    const auto text = file.get("TEXT_LANGUAGE");
+    if (!text.empty()) {
+        file.set("LANGUAGE", find_option("TEXT_LANGUAGE")->index_of(text) == 2 ? "RU" : "US");
     }
     write_screen_size(file, choices.size);
     const std::string current = file.get("MENU_BACKGROUNDS");
@@ -921,9 +930,10 @@ int main(int, char** argv) {
         return 1;
     }
     const fs::path profile = profile_dir();
-    const fs::path module_dir = profile.parent_path() / "game-module";
+    LanguageFiles languages;
     const fs::path settings = profile / "Settings.cfg";
     Config config = load_config(profile);
+    if (config.languages.empty()) config.languages = (profile / "Languages").string();
     if (config.game.empty() || !fs::exists(fs::path(config.game) / "Sacred.exe")) {
         for (const auto& candidate : candidates()) {
             if (fs::exists(fs::path(candidate) / "Sacred.exe")) {
@@ -1243,7 +1253,7 @@ int main(int, char** argv) {
             const int label_x = left, control_w = 196, control_x = right - control_w, help_w = control_x - 20 - left;
             int y = list.y + 8 - scroll;
             auto heading = [&](Section section) {
-                static const Icon icons[] = {Icon::monitor, Icon::eye, Icon::picture, Icon::shield};
+                static const Icon icons[] = {Icon::monitor, Icon::eye, Icon::picture, Icon::shield, Icon::folder};
                 y += 6;
                 ui->icon(icons[int(section)], label_x, y, 18, colors.gold);
                 ui->draw_text(section_title(section), label_x + 26, y, colors.gold, Style::heading);
@@ -1316,6 +1326,23 @@ int main(int, char** argv) {
             }
             option_row("FPS_LIMIT");
             option_row("SHOW_FPS");
+            heading(Section::language);
+            option_row("TEXT_LANGUAGE");
+            option_row("VOICE_LANGUAGE");
+            const auto paths = resolve_languages(config.game, config.languages, choices.values["TEXT_LANGUAGE"],
+                                                  choices.values["VOICE_LANGUAGE"]);
+            row("Language folder", "Choose the folder containing the en and ru subfolders.", paths.error, [&](int top) {
+                const Icon icon = Icon::folder;
+                if (ui->button({control_x, top, control_w, 32}, "Browse", !busy, Ui::Kind::normal, &icon)) {
+                    const auto path = choose_folder(config.languages, "Folder containing en and ru language files");
+                    if (!path.empty()) {
+                        config.languages = path;
+                        persist();
+                    }
+                }
+            });
+            ui->draw_text(config.languages, label_x, y - 14, colors.dim, Style::small, right - left);
+            y += 14;
             heading(Section::look);
             option_row("LEGACY_UI");
             heading(Section::graphics);
@@ -1378,6 +1405,14 @@ int main(int, char** argv) {
             page = Page::play;
             persist();
             std::error_code status;
+            languages = resolve_languages(config.game, config.languages, choices.values["TEXT_LANGUAGE"],
+                                          choices.values["VOICE_LANGUAGE"]);
+            if (!languages.error.empty()) {
+                build.fail(languages.error);
+                continue;
+            }
+            const auto module_dir = profile.parent_path() /
+                (languages.russian ? "game-module-ru" : languages.text.empty() ? "game-module" : "game-module-en");
             fs::create_directories(module_dir, status);
             build.finished = build.failed = false;
             build.error.clear();
@@ -1391,7 +1426,8 @@ int main(int, char** argv) {
             build.start(shell_quote(python) + " -B " + shell_quote((source / "tools/launcher/build_game.py").string()) +
                         " --assets " + shell_quote(config.game) + " --recipe " +
                         shell_quote((source / "recipe.json.gz").string()) + " --out " +
-                        shell_quote(module_dir.string()) + compilers);
+                        shell_quote(module_dir.string()) + compilers +
+                        (languages.russian ? " --russian-text " + shell_quote(languages.text.string()) : ""));
         }
         if (!snapshot.empty() && ++frames == 3 + int(scripted.size())) {
             int ow, oh;
@@ -1426,6 +1462,12 @@ int main(int, char** argv) {
     // fullscreen; the original size turns that off.
     if (choices.size.width == 0 && !choices.size.fit) {
         setenv("SACRED_HD_AUTO", "0", 1);
+    }
+    if (!languages.text.empty()) {
+        setenv("SACRED_TEXT_RESOURCE", languages.text.c_str(), 1);
+    }
+    if (!languages.voice.empty()) {
+        setenv("SACRED_VOICE_ARCHIVE", languages.voice.c_str(), 1);
     }
     const std::string game = config.game, mode = config.fullscreen ? "--fullscreen" : "--windowed";
     const std::string profile_text = profile.string(), script_text = script.string();

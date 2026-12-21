@@ -90,6 +90,29 @@ what it does, and writes a change into the profile's `Settings.cfg` at once.
 From a terminal the same works with `sacred-gold "/path/to/Sacred Gold"`: `./sacred-gold` on Linux,
 `"/Applications/Sacred Native.app/Contents/MacOS/sacred-gold"` on macOS.
 
+### Text and voice languages (desktop launcher)
+
+In **Settings → Language**, choose **Text language** and **Voice language** independently.
+**As installed** leaves that resource alone. **English** and **Russian** use the corresponding GOG
+Sacred Gold 2.28 files. The game executable must still be the supported English edition.
+
+Use **Language folder → Browse** to select a folder containing `en` and/or `ru`. The default is
+`Languages` inside the profile. Supply only the files you need from your own copies of the game.
+
+| Choice | File relative to the language folder | Installation fallback |
+| --- | --- | --- |
+| English text | `en/global.res` | `scripts/us/global.res` |
+| Russian text | `ru/global.res` | `scripts/ru/global.res` |
+| English audio | `en/sound.pak` | English `PAK/sound.pak` |
+| Russian audio | `ru/sound.pak` | Russian `PAK/sound.pak` |
+
+Press **Play** in the launcher to apply both choices. The engine redirects reads without overwriting the
+installation. Each explicit text choice gets its own locally built module (`game-module-en` or
+`game-module-ru` next to the profile). The first launch for each can take several minutes. Changing
+only the audio reuses the same module. The Russian build checks the supported Russian text resource
+and adds Windows-1251 conversions for the game's string routines. The launcher does not load executable
+code from the language folder. Keep the resources and generated modules local.
+
 ### Where things live
 
 |                          | macOS                                                 | Linux                                    |

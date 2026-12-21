@@ -31,7 +31,7 @@ struct Choice {
     std::string label;
 };
 
-enum class Section { display, look, graphics, gameplay };
+enum class Section { display, look, graphics, gameplay, language };
 
 // One option of the settings page with fixed choices. Values found in the file that are not among the choices (a
 // hand-edited FPS_LIMIT : 100) are added as an extra choice so that nothing is lost by opening the page.
@@ -49,6 +49,14 @@ struct Option {
 const std::vector<Option>& options();
 const Option* find_option(const std::string& key);
 const char* section_title(Section section);
+
+struct LanguageFiles {
+    std::filesystem::path text, voice;
+    std::string error;
+    bool russian = false;
+};
+LanguageFiles resolve_languages(const std::filesystem::path& game, const std::filesystem::path& packs,
+                                const std::string& text, const std::string& voice);
 
 // The screen size: HD_WIDTH and HD_HEIGHT together. `fit` (no keys, fullscreen at the display's own size) and
 // `original` (no keys, 1024x768) differ only in the launcher (SACRED_HD_AUTO=0 for the original size).

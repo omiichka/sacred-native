@@ -61,6 +61,28 @@ int main() {
         }
     }
 
+    { // Language choices are independent and an unavailable pack never silently changes language.
+        SettingsFile file;
+        for (auto text : {"EN", "RU"}) {
+            for (auto voice : {"EN", "RU"}) {
+                file.set("TEXT_LANGUAGE", text);
+                file.set("VOICE_LANGUAGE", voice);
+                SettingsFile saved;
+                saved.parse(file.text());
+                const auto description = summary(saved, {}, false);
+                check(description.find(text[0] == 'R' ? "Russian text" : "English text") != std::string::npos,
+                      "text language");
+                check(description.find(voice[0] == 'R' ? "Russian audio" : "English audio") != std::string::npos,
+                      "voice language");
+            }
+        }
+        check(resolve_languages({}, {}, "", "").error.empty(), "installation needs no language pack");
+        check(!resolve_languages({}, {}, "unknown", "").error.empty(), "reject invalid language");
+        check(!resolve_languages("absent", "absent", "", "RU").error.empty(), "missing voice archive");
+        reset_to_defaults(file);
+        check(!file.has("TEXT_LANGUAGE") && !file.has("VOICE_LANGUAGE"), "reset languages");
+    }
+
     { // screen size
         SettingsFile file;
         check(read_screen_size(file, false) == ScreenSize{0, 0, false}, "no keys: original");

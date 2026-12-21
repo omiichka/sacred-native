@@ -186,6 +186,7 @@ def module_abi() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--russian-text", type=Path, help="Local GOG 2.28 Russian global.res")
     parser.add_argument("--assets", type=Path)
     parser.add_argument("--recipe", type=Path, required=True)
     parser.add_argument("--out", type=Path)
@@ -226,6 +227,11 @@ def main() -> int:
                 raise RuntimeError(f"{filename} is not the supported version (Sacred Gold 2.28, English)")
 
         stamp = stamp_of(args, cc, target)
+        if args.russian_text:
+            sys.path.insert(0, str(ROOT / "tools/launcher"))
+            import russian_text
+            data = russian_text.resource(args.russian_text)
+            stamp = hashlib.sha256(stamp.encode() + Path(russian_text.__file__).read_bytes() + data).hexdigest()
         stamp_file = out / "module.stamp"
         if not args.force and module.is_file() and stamp_file.is_file() and stamp_file.read_text().strip() == stamp:
             say("DONE", module)
@@ -242,6 +248,8 @@ def main() -> int:
         if result.returncode:
             raise RuntimeError("translation failed:\n" + (result.stderr or result.stdout)[-2000:])
 
+        if args.russian_text:
+            russian_text.apply(generated, data)
         sources = [Path(p) for p in (generated / "sources.cmake").read_text().split('"')[1::2]]
         sources += [ROOT / "runtime/sacred/native.c", ROOT / "runtime/sacred/tile_row.c"]
 

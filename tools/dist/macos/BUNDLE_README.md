@@ -112,6 +112,32 @@ locations (`~/Games`, `~/Applications`, `/Applications`, CrossOver bottles' `dri
   (delete it to go back). The art is in every Sacred Gold installation; Gold only disabled it.
 * Log: `<profile>/sacred-native.log` (previous run: `.log.1`). Engine options go after `--`, e.g. `sacred-gold GAME -- --hle-trace`.
 
+## Language and performance settings in this fork
+
+In **Settings → Language**, choose English or Russian independently for text and voices.
+**As installed** uses the installation's resources. The base executable must be the English GOG 2.28 edition.
+Use **Language folder → Browse** to select a parent folder containing your own `ru/global.res`
+for Russian text and/or `ru/sound.pak` for Russian audio. English overrides use `en/global.res`
+and `en/sound.pak`. For example, choose **English** text and **Russian** voices to keep the English
+menus and hear Russian dialogue. Language files are supplied by the player.
+
+Use **Play** in the launcher to apply the choices. The first launch for each explicit text language builds
+a separate module. Changing voices reuses that module. The launcher stores `TEXT_LANGUAGE` and
+`VOICE_LANGUAGE` in `Settings.cfg` and the language folder in `launcher.cfg`.
+
+In **Settings → Graphics**, the launcher maps these choices to runtime environment variables.
+
+| Setting | Launcher key | Direct launch variable | Default |
+| --- | --- | --- | --- |
+| Texture cache in memory | `TEXTURE_CACHE_MB` | `SACRED_TEXTURE_CACHE_MB` | 128 MiB (also 512 or 1024) |
+| HD texture disk cache | `TEXTURE_DISK_CACHE` | `SACRED_UPSCALE_CACHE_DIR` (directory path) | Off |
+| Draw batching | `MULTI_DRAW` | `SACRED_MULTI_DRAW=1` | Off |
+
+The RAM cache keeps textures for the current session. With HD textures enabled, the disk cache
+reuses upscaled pixels between runs, up to 2 GiB per profile. Turning it off keeps the files.
+To reclaim space, close the game and remove `texture-cache/rgba-v1` inside the profile.
+Draw batching groups compatible OpenGL draws and can reduce CPU overhead.
+
 ## Graphics
 
 The renderer uses the macOS OpenGL 4.1 core profile (it runs on Metal underneath) and logs one `SACRED_GL path=core-4.1` line.

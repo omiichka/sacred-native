@@ -10,8 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Drashi/sacred-native/releases/latest">Download</a> ·
+  <a href="https://github.com/Drashi/sacred-native/releases/latest">Upstream releases</a> ·
   <a href="#download-and-play">Getting started</a> ·
+  <a href="#language-settings">Languages</a> ·
+  <a href="#graphics-and-caching">Graphics and caching</a> ·
   <a href="#hd-and-widescreen">HD and widescreen</a> ·
   <a href="CONTRIBUTING.md">Building from source</a> ·
   <a href="docs/ARCHITECTURE.md">How it works</a>
@@ -23,6 +25,17 @@
 
 This is an unofficial fan project. It is not affiliated with, endorsed by or connected to the owners of the Sacred
 trademark or the game's original developers and publishers. "Sacred" is their trademark.
+
+## What this fork adds
+
+This fork of [Drashi/sacred-native](https://github.com/Drashi/sacred-native) adds two groups of desktop launcher settings.
+
+- **[Language](#language-settings)** lets you mix English and Russian text and audio without replacing game files.
+- **[Graphics](#graphics-and-caching)** lets you batch OpenGL draws, adjust the texture memory budget and
+  reuse upscaled textures across sessions.
+
+To use these controls, [build the desktop bundle from this fork](#building-from-source) and start its launcher.
+The upstream releases linked above are built from the original project.
 
 ## Highlights
 
@@ -50,7 +63,8 @@ any byte of the game.
 
 ## Download and play
 
-Download the bundle for your system from the [releases page](https://github.com/Drashi/sacred-native/releases).
+Use the bundle built from this fork for the options above. For the original port, see the
+[upstream releases](https://github.com/Drashi/sacred-native/releases).
 
 ### macOS (Apple Silicon, macOS 15 or newer)
 
@@ -87,10 +101,11 @@ Gold 2.28 and sums up your settings. **Play** starts the game. The first Play tr
 with a progress bar; later starts are immediate. The **Settings** page holds the port's options, each with a line on
 what it does, and writes a change into the profile's `Settings.cfg` at once.
 
-From a terminal the same works with `sacred-gold "/path/to/Sacred Gold"`: `./sacred-gold` on Linux,
-`"/Applications/Sacred Native.app/Contents/MacOS/sacred-gold"` on macOS.
+For a direct launch, run `./sacred-gold` on Linux or
+`"/Applications/Sacred Native.app/Contents/MacOS/sacred-gold"` on macOS. Use the desktop launcher
+for language selection.
 
-### Text and voice languages (desktop launcher)
+### Language settings
 
 In **Settings → Language**, choose **Text language** and **Voice language** independently.
 **As installed** leaves that resource alone. **English** and **Russian** use the corresponding GOG
@@ -106,12 +121,53 @@ Use **Language folder → Browse** to select a folder containing `en` and/or `ru
 | English audio | `en/sound.pak` | English `PAK/sound.pak` |
 | Russian audio | `ru/sound.pak` | Russian `PAK/sound.pak` |
 
-Press **Play** in the launcher to apply both choices. The engine redirects reads without overwriting the
+**Example — English GOG installation with Russian voices**
+
+1. Place your Russian `sound.pak` in `SacredLanguages/ru/sound.pak`.
+2. In **Language folder → Browse**, select the parent folder `SacredLanguages`.
+3. Leave **Text language** at **As installed**, set **Voice language** to **Russian** and press **Play**.
+
+For Russian text too, add `ru/global.res` and set **Text language** to **Russian**. To keep English voices
+on an English installation, leave **Voice language** at **As installed**.
+
+The launcher remembers the folder in `launcher.cfg` and the selections in `Settings.cfg` as
+`TEXT_LANGUAGE` and `VOICE_LANGUAGE`. Use **Play** to apply them. The engine redirects reads without overwriting the
 installation. Each explicit text choice gets its own locally built module (`game-module-en` or
 `game-module-ru` next to the profile). The first launch for each can take several minutes. Changing
 only the audio reuses the same module. The Russian build checks the supported Russian text resource
 and adds Windows-1251 conversions for the game's string routines. The launcher does not load executable
 code from the language folder. Keep the resources and generated modules local.
+
+### Graphics and caching
+
+Open **Settings → Graphics**. Each control works independently. The defaults below apply to a new profile.
+
+| Control | Choices | Default | What it does |
+| --- | --- | --- | --- |
+| **Texture cache in memory** | 128, 512 or 1024 MiB | 128 MiB | Keeps decoded and upscaled textures in RAM so revisiting an area can reuse them. |
+| **HD texture disk cache** | Off / On | Off | Stores up to 2 GiB of upscaled textures per profile for later sessions. |
+| **Draw batching** | Off / On | Off | Groups adjacent compatible OpenGL draws into fewer submissions while preserving draw order. |
+
+**For HD textures**, try **Render scale → 2x** and **HD textures → 2x upscale**. Enable the disk cache
+and revisit the same area after restarting the game. The first visit generates textures. Later visits
+can reuse the saved pixels. Increasing the RAM budget lets more textures stay in memory during play.
+
+**To clear the disk cache**, quit the game and remove only `texture-cache/rgba-v1` inside the
+[profile folder](#where-things-live). Switching the option off leaves the files in place. The separate
+`texture-upscale.index` lists eligible textures and contains no image data.
+
+**To compare batching**, use the same save, camera position and frame rate limit with the option on and off.
+Fewer OpenGL calls may help when the CPU is busy submitting draws. FPS can stay the same when the GPU
+or the frame rate limit is the bottleneck.
+
+The launcher saves `TEXTURE_CACHE_MB`, `TEXTURE_DISK_CACHE` and `MULTI_DRAW` in `Settings.cfg`.
+For a direct runtime launch, use the corresponding environment variables below. This Linux example runs from
+the unpacked bundle directory. Give each profile its own disk cache directory.
+
+```sh
+SACRED_TEXTURE_CACHE_MB=1024 SACRED_UPSCALE_CACHE_DIR="$HOME/.cache/sacred-native/textures" \
+  SACRED_MULTI_DRAW=1 ./sacred-gold "/path/to/Sacred Gold"
+```
 
 ### Where things live
 
@@ -120,7 +176,7 @@ code from the language folder. Keep the resources and generated modules local.
 | Settings, saves and log  | `~/Library/Application Support/Sacred Native/Sacred Gold` | `~/.local/share/Sacred Native/Sacred Gold` |
 | Translated game module   | `~/Library/Application Support/Sacred Native/game-module` | `~/.local/share/Sacred Native/game-module` |
 
-The log is `sacred-native.log` in the profile folder.
+The log is `sacred-native.log` in the profile folder. A custom `SACRED_PROFILE` changes the profile location.
 
 ## HD and widescreen
 
@@ -146,11 +202,15 @@ Alt+Enter (Option+Enter on macOS) switches between window and fullscreen while y
   the stick's direction, the other buttons are combat arts, potions and windows; in menus, message boxes and NPC
   dialogs the D-pad jumps between the entries, and the inventory's tabs and windows have buttons of their own.
 
-All options are keys in the profile's `Settings.cfg` too; the bundle's `README.md` lists them.
+See the bundled `README.md` for the settings keys and command-line options.
 
 ## Building from source
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). In short, with the game installed:
+For the desktop launcher with language and graphics settings, follow the prerequisites in
+[CONTRIBUTING.md](CONTRIBUTING.md), then run `tools/dist/make_bundle.sh` from the repository root.
+On macOS open `dist/Sacred Native.app`. On Linux unpack the archive in `dist/` and run `./sacred-launcher`.
+
+To start the game directly during development, run these commands with the game installed.
 
 ```sh
 export SACRED_ASSETS="/path/to/Sacred Gold"
